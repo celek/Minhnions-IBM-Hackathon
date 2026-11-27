@@ -40,7 +40,10 @@ def _push_shadow_branch() -> None:
 
     Runs detached so it never blocks Bob. Silently skipped if there is no
     remote or no network — the local branch is always the source of truth.
+    Opt out by adding `--no-push` to the hook command in settings.json.
     """
+    if "--no-push" in sys.argv[1:]:
+        return
     # Check a remote named 'origin' exists before attempting push
     has_remote = subprocess.run(
         ["git", "remote", "get-url", "origin"],

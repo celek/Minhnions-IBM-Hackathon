@@ -99,24 +99,22 @@ git push origin bob-context
 
 ### 4. Configure the Bob hooks
 
-Create (or extend) `.bob/settings.json` in your project root:
+The easy way: `python3 bob_log.py -C <your repo> configure` (see [`START_HERE.md`](START_HERE.md)). By hand, create (or extend) `.bob/settings.json` in your project root:
 
 ```json
 {
-  "hooks": [
-    {
-      "event": "Stop",
-      "type": "command",
-      "command": "python3 /absolute/path/to/bob-log-hook.py"
-    },
-    {
-      "event": "UserPromptSubmit",
-      "type": "command",
-      "command": "python3 /absolute/path/to/bob-log-hook.py"
-    }
-  ]
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "command": "python3 /absolute/path/to/bob-log-hook.py" } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "python3 /absolute/path/to/bob-log-hook.py" } ] }
+    ]
+  }
 }
 ```
+
+The hook writes to the repo Bob is running in, so start the viewer against that same repo (`python3 bob_log.py -C <that repo> serve`).
 
 Replace `/absolute/path/to/` with the path to your clone. On the hackathon environment this is `/home/$USER/projects/ibmbob/`.
 
@@ -161,9 +159,13 @@ python3 bob_log.py <subcommand> [args]
 | `export-json` | `bob_log.py export-json [dest.json]` | Dumps all files to a JSON snapshot for the viewer |
 | `log` | `bob_log.py log [--since <sha>] [path]` | Shows commit history; optionally filtered by SHA range or path |
 | `diff` | `bob_log.py diff <path>` | Shows unified diff between the last two commits touching a file |
-| `serve` | `bob_log.py serve [--port N]` | Starts a local HTTP server at `localhost:4242` with live SSE updates |
+| `serve` | `bob_log.py serve [--port N] [--no-open]` | Starts a local HTTP server at `localhost:4242` with live SSE updates and opens your browser |
+| `stop` | `bob_log.py stop [--port N]` | Stops the server started by `serve` |
+| `configure` | `bob_log.py -C <repo> configure [--no-push] [--serve]` | Creates the branch and merges the Bob hooks into `<repo>/.bob/settings.json` |
 
 All paths are relative to the shadow-branch root. Absolute paths and `..` traversals are rejected.
+
+**Pointing at a different repo:** commands run against the repo in your current directory. Pass `-C <path>` (before the subcommand) or set `BOB_LOG_REPO` to target another one, e.g. `python3 bob_log.py -C ~/code/my-project serve`. Full reference: [`COMMANDS.md`](COMMANDS.md).
 
 **Examples:**
 
@@ -263,7 +265,8 @@ The viewer parses the `## Entry-NNN` blocks and renders them as chat bubbles.
 
 ```
 .
-├── bob_log.py              # Core CLI — all shadow-branch operations
+├── bob_log.py              # CLI entry point (thin; code is in bob_logbook/)
+├── bob_logbook/            # Package: gitstore, commands, export, server, configure, cli
 ├── bob-log-hook.py         # Bob hook wrapper — reads JSON stdin, calls bob_log.py
 ├── bob-log                 # Convenience symlink (unix) → bob_log.py
 ├── viewer.html             # Single-file browser workspace viewer
