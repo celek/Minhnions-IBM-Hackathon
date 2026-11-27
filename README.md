@@ -2,6 +2,32 @@
 
 > Shared AI working memory for teams — automatically capture every IBM Bob session into a git shadow branch that any teammate can read, browse, and build on, in real time or asynchronously.
 
+> Originally built at the CIPS × IBM Virtual Hackathon by **jaminleod** and **alexvu31** — original repository: <https://github.com/alexvu31/minhnions-ibm-hackathon>. This copy adds the multi-repo CLI changes described in [What's new in this copy](#whats-new-in-this-copy).
+
+---
+
+## Getting started (3 commands)
+
+You need Python 3.8+ and git. Nothing to install. `YOUR_REPO` is the repo you work on with Bob.
+
+```sh
+# 1. Clone this repo anywhere (it does not need to be inside YOUR_REPO)
+git clone https://github.ibm.com/code-assistant/bob-shared-context.git ~/tools/bob-logbook
+
+# 2. Set up YOUR_REPO: creates the log branch and adds the Bob hooks to YOUR_REPO/.bob/settings.json
+python3 ~/tools/bob-logbook/bob_log.py -C YOUR_REPO configure
+
+# 3. Watch your sessions live (opens http://localhost:4242)
+python3 ~/tools/bob-logbook/bob_log.py -C YOUR_REPO serve
+```
+
+Then, in Bob, open YOUR_REPO and run `/hooks`: you should see two hooks. If not, start a new Bob session there.
+Send Bob a prompt and it shows up in the browser within a second. Stop the viewer with Ctrl+C or `bob_log.py stop`.
+
+- By default the hook also **pushes** `bob-context` to that repo's `origin` after every turn. Use `configure --no-push` to keep everything local.
+- No GitHub token is needed. Pushes use your normal git credentials.
+- Step-by-step guide with troubleshooting: [`START_HERE.md`](START_HERE.md). All commands: [`COMMANDS.md`](COMMANDS.md).
+
 ---
 
 ## What it does
@@ -69,37 +95,27 @@ The viewer is the read surface. The real product is the **shadow branch**: a git
 
 ---
 
-## Install & team setup
+## Team setup
 
-### 1. Clone the repo
-
-```sh
-git clone https://github.com/alexvu31/minhnions-ibm-hackathon
-cd minhnions-ibm-hackathon
-```
-
-### 2. Initialise the shadow branch
+1. **First person:** run `configure` on the shared repo (see *Getting started*), then push the log branch once: `git push origin bob-context`.
+2. **Everyone else:** clone the shared repo, run `configure` on it, then pull the log branch: `git fetch origin bob-context:bob-context`.
+3. After that the hook pushes `bob-context` to `origin` after every turn (unless you configured `--no-push`). Teammates see new entries after they fetch again, then run `serve`.
 
 ```sh
-python3 bob_log.py init
+# See your own session live
+python3 bob_log.py -C YOUR_REPO serve
+
+# A teammate, on their machine, in their clone
+git fetch origin bob-context:bob-context
+python3 bob_log.py serve
+# Their All Chats tab now includes your sessions
 ```
 
-This creates the `bob-context` orphan branch locally.
-Running `init` again is safe — it is idempotent.
+`serve` shows only the **local** `bob-context` branch of one repo, so fetch first and start it for the repo you want to see.
 
-### 3. Push the shadow branch to GitHub
+### Setting up the hooks by hand
 
-The shadow branch needs to be on GitHub so teammates can fetch it:
-
-```sh
-git push origin bob-context
-```
-
-> **First person to set up** does steps 1–3. Everyone else just clones and skips to step 4 — the shadow branch is already on GitHub.
-
-### 4. Configure the Bob hooks
-
-The easy way: `python3 bob_log.py -C <your repo> configure` (see [`START_HERE.md`](START_HERE.md)). By hand, create (or extend) `.bob/settings.json` in your project root:
+`configure` does this for you. By hand, create (or extend) `YOUR_REPO/.bob/settings.json` with the **full path** to your clone:
 
 ```json
 {
@@ -114,42 +130,20 @@ The easy way: `python3 bob_log.py -C <your repo> configure` (see [`START_HERE.md
 }
 ```
 
-The hook writes to the repo Bob is running in, so start the viewer against that same repo (`python3 bob_log.py -C <that repo> serve`).
-
-Replace `/absolute/path/to/` with the path to your clone. On the hackathon environment this is `/home/$USER/projects/ibmbob/`.
-
-Bob will now capture every turn automatically.
-
-### 5. That's it — the hook handles everything else
-
-Once the hooks are configured, Bob Logbook runs itself:
-
-- **Every prompt and response** is captured to `chat/$USER.md` on `bob-context`
-- **After each turn**, the shadow branch is pushed to GitHub automatically — no manual `git push`
-- **Your teammate** can run `bob-log serve` at any time to see your sessions, live or async
-
-```sh
-# See your own session live
-python3 bob_log.py serve
-# Open http://localhost:4242
-
-# Your teammate (on their machine, after cloning)
-git fetch origin bob-context:bob-context
-python3 bob_log.py serve
-# Their All Chats tab now includes your session, updated after every Bob turn
-```
+Add `--no-push` after `bob-log-hook.py` to stop it pushing. The hook writes to the repo Bob is running in, so start the viewer
+against that same repo. Bob only runs workspace hooks in folders it trusts.
 
 ---
 
 ## `bob-log` command reference
 
 ```
-python3 bob_log.py <subcommand> [args]
+python3 bob_log.py [-C <repo>] <subcommand> [args]
 ```
 
 | Subcommand | Syntax | Description |
 |---|---|---|
-| `init` | `bob_log.py init` | Idempotently creates the `bob-context` shadow branch |
+| `init` | `bob_log.py init` | Creates the `bob-context` shadow branch (warns and changes nothing if it exists) |
 | `read` | `bob_log.py read <path>` | Prints file contents from `bob-context` to stdout |
 | `write` | `bob_log.py write <path> <content>` | Creates or overwrites a file on `bob-context` |
 | `append` | `bob_log.py append <path> <content>` | Appends content to a file on `bob-context` (creates if absent) |
@@ -161,7 +155,7 @@ python3 bob_log.py <subcommand> [args]
 | `diff` | `bob_log.py diff <path>` | Shows unified diff between the last two commits touching a file |
 | `serve` | `bob_log.py serve [--port N] [--no-open]` | Starts a local HTTP server at `localhost:4242` with live SSE updates and opens your browser |
 | `stop` | `bob_log.py stop [--port N]` | Stops the server started by `serve` |
-| `configure` | `bob_log.py -C <repo> configure [--no-push] [--serve]` | Creates the branch and merges the Bob hooks into `<repo>/.bob/settings.json` |
+| `configure` | `bob_log.py -C <repo> configure [--no-push] [--serve]` | Creates the branch, merges the Bob hooks into `<repo>/.bob/settings.json`, checks folder trust and `origin` access |
 
 All paths are relative to the shadow-branch root. Absolute paths and `..` traversals are rejected.
 
@@ -220,7 +214,7 @@ python3 test_bob_log.py
 
 The test suite uses Python's `unittest` and `tempfile`:
 - Creates a fresh `git init` temp directory per test case
-- Exercises `init`, `write`, `read`, `append`, `ls`, `export`, path-jail, and idempotency
+- Exercises `init`, `write`, `read`, `append`, `ls`, `export`, path-jail, idempotency, `-C`, `serve`/`stop`, hook `--no-push`, and `configure` (33 tests)
 - Asserts working-tree isolation — shadow-branch writes never appear in the working tree
 - Zero external dependencies — runs anywhere Python 3 + git exist
 
@@ -265,24 +259,40 @@ The viewer parses the `## Entry-NNN` blocks and renders them as chat bubbles.
 
 ```
 .
-├── bob_log.py              # CLI entry point (thin; code is in bob_logbook/)
-├── bob_logbook/            # Package: gitstore, commands, export, server, configure, cli
+├── bob_log.py              # CLI entry point (thin; the code is in bob_logbook/)
+├── bob_logbook/            # gitstore (git plumbing), commands, export, server, configure, cli
 ├── bob-log-hook.py         # Bob hook wrapper — reads JSON stdin, calls bob_log.py
-├── bob-log                 # Convenience symlink (unix) → bob_log.py
+├── bob-log                 # Shell wrapper so you can type bob-log instead of python3 bob_log.py
 ├── viewer.html             # Single-file browser workspace viewer
 ├── test_bob_log.py         # Python unittest integration suite
-├── bob-context-export.json # Sample export (for viewer demo)
-├── .bob/
-│   └── settings.json       # Bob hook configuration
+├── START_HERE.md           # Short setup guide for a new user
+├── COMMANDS.md             # Command reference, including -C / BOB_LOG_REPO
+├── SPEC-multi-repo-serve.md# Design notes and to-do list (multi-repo viewer, global hooks)
 ├── CONTEXT.md              # Append-only decision log (main branch)
 └── README.md               # This file
 ```
 
 ---
 
+## What's new in this copy
+
+Added on top of the original hackathon project (see `git log` and [`SPEC-multi-repo-serve.md`](SPEC-multi-repo-serve.md)):
+
+- **`-C <repo>` / `BOB_LOG_REPO`** — run any command against another repo, so the viewer can be started for the repo Bob is logging to.
+- **`configure`** — one command to create the branch and safely merge the hooks into a repo's `.bob/settings.json` (idempotent, keeps other settings, writes a `.bak`, checks folder trust and push access).
+- **`stop`**, and **`serve` opens your browser** by default (`--no-open` to skip).
+- **`--no-push`** on the hook to keep logs local.
+- **Corrected hook format** — Bob needs `{"hooks": {"<Event>": [{"hooks": [...]}]}}`, not a flat array.
+- **`bob_log.py` split into the `bob_logbook/` package** (same file names and commands), with 33 tests.
+
+Still open: whether Bob reloads hooks without a new session, global hooks for every repo, and one viewer for several repos.
+
+---
+
 ## Team
 
 - **jaminleod** — Python CLI (`bob_log.py`), hook wrapper, git shadow-branch plumbing, planning session with Bob
-- **alexvu31** — HTML viewer (`viewer.html`), Python test suite (`test_bob_log.py`), README, PDF layout
+- **alexvu31** — HTML viewer (`viewer.html`), Python test suite (`test_bob_log.py`), README, PDF layout. Original repository: <https://github.com/alexvu31/minhnions-ibm-hackathon>
+- **celek** (Christophe Elek) — repo targeting (`-C`), `configure`, `stop`, hook push opt-out, package split, setup docs
 
 Built in 4 hours for the CIPS × IBM Virtual Hackathon (2026). The planning session, the CLI, the viewer, the tests, and this README were all written using IBM Bob.
