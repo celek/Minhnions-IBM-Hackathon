@@ -9,7 +9,6 @@ Bob Logbook: Python 3 **stdlib-only** CLI + Bob hook wrapper (`bob-log-hook.py`)
 - Run all tests: `python3 test_bob_log.py`
 - Single test: `python3 -m unittest test_bob_log.TestBobLog.test_append_accumulates -v`
 - Serve viewer: `python3 bob_log.py serve [--port N]` (default `localhost:4242`)
-- `test-bob-log.sh` is STALE (targets a nonexistent `bob-log.sh` / old `add` command) — do not use or fix it as the test suite.
 
 ## Critical gotchas
 - `.bob/` is gitignored, so `.bob/settings.json` (hook config, described in README) is local-only and not in the repo. `.bob/skills/bob-log/SKILL.md` is likewise untracked.
